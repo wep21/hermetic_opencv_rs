@@ -1,0 +1,19 @@
+load("@crates//:defs.bzl", "aliases", "all_crate_deps")
+load("@rules_rs//rs:rust_binary.bzl", "rust_binary")
+load(":opencv_include_tree.bzl", "opencv_include_tree")
+
+package(default_visibility = ["//visibility:public"])
+
+# Installed-OpenCV-shaped include directory built from @opencv, consumed by the
+# opencv crate's build script (see crate.annotation in MODULE.bazel).
+opencv_include_tree(
+    name = "opencv_include_tree",
+    lib = "@opencv//:opencv",
+)
+
+rust_binary(
+    name = "hermetic_opencv_rs",
+    srcs = ["src/main.rs"],
+    aliases = aliases(),
+    deps = all_crate_deps(normal = True),
+)

@@ -1,0 +1,4 @@
+# Use the hermetic @llvm C/C++ toolchain instead of autodetecting a host one.
+common --repo_env=BAZEL_DO_NOT_DETECT_CPP_TOOLCHAIN=1
+
+common --enable_platform_specific_config

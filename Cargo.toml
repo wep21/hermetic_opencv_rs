@@ -1,0 +1,17 @@
+[package]
+name = "hermetic_opencv_rs"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+# Module set kept small so binding generation stays fast; enable more features
+# as needed (they must exist in the @opencv build, see its BUILD.bazel).
+opencv = { version = "0.99.0", default-features = false, features = [
+    "imgproc",
+    "imgcodecs",
+] }
+
+[[bin]]
+name = "hermetic_opencv_rs"
+path = "src/main.rs"

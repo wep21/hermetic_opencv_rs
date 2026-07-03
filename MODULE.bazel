@@ -1,0 +1,77 @@
+module(
+    name = "hermetic_opencv_rs",
+    version = "0.0.0",
+)
+
+bazel_dep(name = "rules_rs", version = "0.0.94")
+bazel_dep(name = "llvm", version = "0.8.11")
+bazel_dep(name = "platforms", version = "1.1.0")
+bazel_dep(name = "rules_cc", version = "0.2.20")
+
+# OpenCV built from source by Bazel (Bazel Central Registry module), no system install.
+bazel_dep(name = "opencv", version = "4.13.0.bcr.5")
+
+toolchains = use_extension("@rules_rs//rs/toolchains:module_extension.bzl", "toolchains")
+toolchains.toolchain(
+    edition = "2024",
+    version = "1.92.0",
+)
+use_repo(toolchains, "default_rust_toolchains")
+
+register_toolchains(
+    "@default_rust_toolchains//:all",
+    "@llvm//toolchain:all",
+)
+
+crate = use_extension("@rules_rs//rs:extensions.bzl", "crate")
+crate.from_cargo(
+    name = "crates",
+    cargo_lock = "//:Cargo.lock",
+    cargo_toml = "//:Cargo.toml",
+    platform_triples = [
+        "aarch64-apple-darwin",
+        "aarch64-unknown-linux-gnu",
+        "x86_64-apple-darwin",
+        "x86_64-unknown-linux-gnu",
+    ],
+)
+use_repo(crate, "crates")
+
+# Point the `opencv` crate's build script at @opencv instead of a system install.
+#
+# The build script's "environment" probe activates when OPENCV_INCLUDE_PATHS,
+# OPENCV_LINK_PATHS and OPENCV_LINK_LIBS are all set; empty list entries are
+# discarded, so the empty link vars make the probe emit no cargo link flags at
+# all. Linking is done by Bazel through `deps = ["@opencv//:opencv"]`.
+crate.annotation(
+    build_script_data = [
+        "@hermetic_opencv_rs//:opencv_include_tree",
+    ],
+    build_script_env = {
+        # The cc crate would emit -lstdc++ for the C++ glue; the Bazel cc
+        # toolchain already links its own C++ runtime (libc++).
+        "CXXSTDLIB": "",
+        "OPENCV_DISABLE_PROBES": "pkg_config,cmake,vcpkg_cmake,vcpkg",
+        "OPENCV_INCLUDE_PATHS": "$(execpath @hermetic_opencv_rs//:opencv_include_tree)",
+        "OPENCV_LINK_LIBS": "",
+        "OPENCV_LINK_PATHS": "",
+        # libclang is only used by the binding generator at build time (a host
+        # tool, like the compiler); the generated bindings and all linked code
+        # come from @opencv.
+        "LIBCLANG_PATH": "/usr/lib/llvm-21/lib",
+    },
+    crate = "opencv",
+    deps = ["@opencv//:opencv"],
+    gen_build_script = "on",
+)
+
+# clang-sys backs the binding generator (an exec-platform tool); it probes the
+# host for libclang, which is fine — nothing from it ends up in target
+# artifacts, those all come from @opencv.
+crate.annotation(
+    allow_build_script_to_detect_nonhermetic_paths = True,
+    crate = "clang-sys",
+)
+
+inject_repo(crate, "opencv")
+inject_repo(crate, "hermetic_opencv_rs")
